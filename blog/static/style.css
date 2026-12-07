@@ -20,6 +20,7 @@
   --date-warning-background-color: light-dark(rgba(238, 118, 26, 0.10), rgba(238, 118, 26, 0.15));
   --tooltip-shadow: light-dark(rgba(120, 82, 30, 0.18), rgba(0, 0, 0, 0.15));
   --image-fade-color: var(--background-color);
+  --mono: 'Ubuntu Mono', 'Consolas', 'Deja Vu Sans Mono', 'Bitstream Vera Sans Mono', 'Monaco', 'Courier New', monospace;
   color-scheme: light dark;
 
   &[data-theme="dark"]  { color-scheme: dark; }
@@ -173,9 +174,7 @@ h1 + p.date                     { margin-top: -25px; font-style: italic; }
 blockquote                      { font-style: italic; }
 
 /* code formatting.  no monospace because of webkit (bug?) */
-pre, code, tt   { font-family: 'Ubuntu Mono', 'Consolas', 'Deja Vu Sans Mono',
-                  'Bitstream Vera Sans Mono', 'Monaco', 'Courier New', monospace;
-                  font-size: 0.9em; }
+pre, code, tt   { font-family: var(--mono); font-size: 0.9em; }
 pre             { line-height: 1.5; background: var(--code-block-background-color);
                   color: var(--code-block-text-color); padding: 8px 30px; width: 100%; overflow-x: auto;
                   margin: -8px -30px -8px -30px; border-radius: 2px; box-shadow: 0 0 3px var(--pre-shadow); }
@@ -304,23 +303,26 @@ img.dithered-image-alt {
   position: relative;
 }
 
-.tag-tooltip {
-  position: absolute;
-  bottom: 120%;
-  left: 50%;
-  transform: translateX(-50%);
+.tag-tooltip, .tip {
   background: var(--background-color);
   color: var(--text-color);
   padding: 6px 10px;
   border-radius: 6px;
-  font-size: 13px;
-  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
   z-index: 1000;
   border: 1px solid var(--border-color);
   box-shadow: 0 2px 8px var(--tooltip-shadow);
+}
+
+.tag-tooltip {
+  position: absolute;
+  bottom: 120%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .tag-tooltip::before,
@@ -345,4 +347,105 @@ img.dithered-image-alt {
 
 .tag-link:hover .tag-tooltip {
   opacity: 1;
+}
+
+/* what-if pages: interactive essays under /what-if/ (see WHAT-IF.md).  A
+   sticky bar with the sections and a menu that drops the page's controls
+   down from it; the layout is otherwise the one every post has. */
+html:has(.what-if)        { overflow-anchor: none; scroll-padding-top: 66px; }
+.what-if h2               { margin: 130px 0 20px 0; }
+.what-if h3               { margin: 64px 0 14px 0; }
+.what-if details          { margin: 28px 0; }
+.what-if h4               { font-size: 22px; line-height: 26px; margin: 26px 0 6px 0; }
+.what-if .lede            { font-size: 23px; line-height: 1.5; }
+.what-if .faded           { color: var(--faded-color); }
+.what-if .small           { font-size: 17px; line-height: 1.45; }
+.what-if .mono            { font-family: var(--mono); font-size: 0.85em; }
+.what-if .callout         { border-left: 2px solid var(--primary-color); padding: 2px 0 2px 16px; }
+.what-if .twocol          { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; }
+.what-if .country         { margin: 30px 0 40px 0; }
+.what-if .country h3      { margin-top: 0; }
+.what-if .sw              { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+                            margin-right: 6px; background: currentColor; }
+.what-if ol.sources       { columns: 2 320px; column-gap: 32px; font-size: 16px; line-height: 1.4; }
+.what-if ol.sources li    { break-inside: avoid; margin-bottom: 6px; }
+.what-if .table-scroll    { overflow-x: auto; }
+.fig-title, .stat-k, .what-if .tag, .controls .label, .wi-panel h5, table.data thead th
+                          { font: 700 11px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+                            color: var(--faded-color); }
+
+/* the AI disclaimer at the end of every what-if page, and the index */
+.wi-disclaimer            { margin: 90px 0 0 0; padding: 16px 0 0 0; border-top: 1px solid var(--border-color);
+                            font-size: 17px; line-height: 1.45; color: var(--faded-color); }
+.wi-disclaimer h4         { margin: 0 0 6px 0; color: var(--header-color); }
+.wi-disclaimer p          { margin: 0 0 10px 0; }
+ul.wi-index               { list-style: none; padding: 0; margin: 36px 0; }
+ul.wi-index li            { margin: 0 0 24px 0; }
+ul.wi-index li > a        { font: 600 21px/1.3 'Playfair Display', serif; }
+ul.wi-index .summary p    { margin: 4px 0 0 0; }
+
+/* the bar, and the menu that hangs from it */
+.wi-bar                   { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 20px;
+                            height: 46px; margin: -12px 0 28px 0; font-size: 18px;
+                            background: var(--background-color); border-bottom: 1px solid var(--border-color); }
+.wi-bar ul                { flex: 1; display: flex; gap: 16px; margin: 0; padding: 0; list-style: none;
+                            overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.wi-bar a                 { text-decoration: none; }
+.wi-bar a.on              { color: var(--text-color); text-decoration: underline; text-underline-offset: 4px; }
+.wi-toggle::after         { content: " \25BE"; }
+.wi-toggle.changed::before { content: "\2022  "; }
+.wi-panel                 { position: absolute; top: 100%; right: 0; width: 310px; box-sizing: border-box;
+                            max-height: calc(100vh - 66px); overflow-y: auto; padding: 14px 16px;
+                            font-size: 16px; line-height: 1.35; background: var(--background-color);
+                            border: 1px solid var(--border-color); box-shadow: 0 6px 18px var(--tooltip-shadow); }
+.wi-panel h5              { margin: 16px 0 6px 0; border-bottom: 1px solid var(--border-color); }
+.wi-panel h5 a            { color: inherit; }
+.wi-panel .wi-status      { margin: 0 0 12px 0; font: 12px/1.4 var(--mono); color: var(--faded-color); }
+.wi-row, .weights label   { display: grid; grid-template-columns: var(--key, 64px) 1fr auto; align-items: center;
+                            gap: 6px; margin: 3px 0; color: var(--faded-color); }
+.wi-row.dim               { opacity: 0.4; }
+.wi-row .val, .weights .val { min-width: 44px; text-align: right; font: 13px var(--mono); color: var(--text-color); }
+.weights                  { --key: 128px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+                            gap: 0 24px; font-size: 16px; }
+.what-if input[type=range] { accent-color: var(--primary-color); min-width: 60px; margin: 0; }
+
+/* word buttons, underlined when on */
+.what-if button           { font: inherit; background: none; border: none; padding: 0 1px; margin: 0;
+                            color: var(--primary-color); cursor: pointer; }
+.what-if button:hover     { color: var(--secondary-color); text-decoration: underline; }
+.what-if button.on        { color: var(--on, var(--text-color)); text-decoration: underline; text-underline-offset: 3px; }
+.controls                 { margin: 6px 0 12px 0; text-align: center; font-size: 18px; line-height: 1.7;
+                            color: var(--faded-color); }
+.controls .group          { display: inline-block; margin: 0 10px; }
+.controls .label          { margin-right: 6px; }
+.controls select          { font: inherit; color: var(--primary-color); background: transparent; border: none;
+                            border-bottom: 1px dotted var(--primary-color); }
+
+/* figures, tables, numbers */
+.fig-title                { text-align: center; margin-bottom: 10px; }
+figure.fig                { margin: 48px 0; }
+table.data                { width: 100%; font-size: 17px; line-height: 1.35; }
+table.data td, table.data th { padding: 3px 10px; text-align: left; vertical-align: top; }
+table.data .cell-n        { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.stats                    { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 18px 0;
+                            border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
+.stats > div              { padding: 10px 12px 8px 0; }
+.stat-v                   { font: 28px/1.15 'Playfair Display', serif; color: var(--header-color);
+                            font-variant-numeric: lining-nums tabular-nums; }
+.stat-d                   { font-size: 16px; line-height: 1.3; color: var(--faded-color); }
+svg.chart                 { display: block; width: 100%; height: auto; overflow: visible; font: 12px var(--mono); }
+svg.chart text            { fill: var(--faded-color); }
+svg.chart .label          { font: 15px 'Crimson Text', serif; fill: var(--text-color); }
+.tip                      { position: fixed; z-index: 20; max-width: 320px; font-size: 16px; line-height: 1.35; transition-duration: 0.12s; }
+.tip.show                 { opacity: 1; }
+.tip .mono                { color: var(--faded-color); }
+
+/* with room in the right margin, the menu opens there and covers nothing */
+@media only screen and (min-width: 1600px) {
+  .wi-panel { top: 0; right: auto; left: calc(100% + 40px); max-height: 100vh; box-shadow: none; }
+}
+
+@media only screen and (max-width: 800px) {
+  .wi-bar   { margin-top: 0; }
+  .wi-panel { width: auto; left: 0; max-height: 60vh; }
 }

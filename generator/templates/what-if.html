@@ -1,0 +1,51 @@
+{#- A what-if page: an interactive essay under /what-if/ (see WHAT-IF.md).
+    The site's layout stays as it is; this adds the bar that sticks to the
+    top (sections, and a menu with the page's controls) and the shared
+    scripts.  The styles are in style.css.  The page brings its markup
+    (`format: html`) and its own scripts in the frontmatter. -#}
+{% extends "layout.html" %}
+{% block title %}{{ content.title }}{% endblock %}
+{% block social_image %}
+  {% if social_image_url %}
+  <meta name="twitter:image" content="{{ social_image_url }}">
+  <meta property="og:image" content="{{ social_image_url }}">
+  {% else %}
+  {{ super() }}
+  {% endif %}
+{% endblock %}
+{% block twitter_card %}
+  {% if social_image_url %}
+  <meta name="twitter:card" content="summary_large_image">
+  {% else %}
+  {{ super() }}
+  {% endif %}
+{% endblock %}
+{% block htmlhead %}
+  {{ super() }}
+  <meta name="description" content="{{ ctx.render_summary()|striptags }}">
+  <meta name="twitter:description" content="{{ ctx.render_summary()|striptags }}">
+  <meta property="og:description" content="{{ ctx.render_summary()|striptags }}">
+  <meta property="og:type" content="article">
+  <script src="/static/what-if/charts.js" defer></script>
+  <script src="/static/what-if/core.js" defer></script>
+  {%- for src in ctx.scripts %}
+  <script src="{{ src }}" defer></script>
+  {%- endfor %}
+{% endblock %}
+{% block body %}
+<div class="what-if" hx-boost="false">
+  <div class="wi-bar">
+    <ul aria-label="Sections">
+      {%- for section in ctx.sections %}
+      <li><a href="#{{ section.id }}">{{ section.label }}</a>
+      {%- endfor %}
+    </ul>
+    <button type="button" class="wi-toggle" id="wi-toggle" aria-expanded="false" aria-controls="wi-panel">{{ ctx.controls_label }}</button>
+    <div class="wi-panel" id="wi-panel" role="region" aria-label="{{ ctx.controls_label }}" hidden>
+      <p class="wi-status" id="wi-status"></p>
+    </div>
+  </div>
+  {{ content.fragment }}
+  {% include "_what-if-disclaimer.html" %}
+</div>
+{% endblock %}

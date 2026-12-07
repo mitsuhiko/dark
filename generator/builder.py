@@ -11,6 +11,7 @@ from math import log, ceil
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from generator.pagination import Pagination
 from generator.config import CONFIG
@@ -33,6 +34,11 @@ class BlogPost:
         self.summary = None
         self.pub_date = None
         self.tags = []
+        self.format = "markdown"
+        self.template = None
+        self.sections = []
+        self.controls_label = "controls"
+        self.scripts = []
 
         # Determine file type
         self.file_type = "markdown"
@@ -51,6 +57,18 @@ class BlogPost:
         # Apply frontmatter
         self.tags = frontmatter.get("tags", [])
         self.summary = frontmatter.get("summary")
+        # Pages that bring their own markup: `format: html` passes the body
+        # through untouched, and `scripts` go into the head.
+        # `template` picks another template (what-if pages, see WHAT-IF.md),
+        # `sections` are the links in a what-if page's bar.
+        self.format = frontmatter.get("format", "markdown")
+        self.template = frontmatter.get("template")
+        self.sections = [
+            {"id": s, "label": s} if isinstance(s, str) else s
+            for s in frontmatter.get("sections", [])
+        ]
+        self.controls_label = frontmatter.get("controls_label", "controls")
+        self.scripts = frontmatter.get("scripts", [])
 
         # Parse content for title if not in frontmatter
         lines = content.split("\n")
@@ -59,6 +77,8 @@ class BlogPost:
         extracted_title = extract_title_from_content(self.content)
         if extracted_title:
             self.title = extracted_title
+        if frontmatter.get("title"):
+            self.title = frontmatter["title"]
 
     def _parse_yaml_frontmatter(self, content):
         """Parse YAML frontmatter (for .md files)."""
@@ -99,8 +119,24 @@ class BlogPost:
                     basename = match.group(1)
             return f"/{self.pub_date.year}/{self.pub_date.month}/{self.pub_date.day}/{basename}/"
         else:
-            rel_path = Path(self.source_path).with_suffix("").as_posix()
+            rel_path = Path(self.source_path).with_suffix("")
+            # `foo/index.md` is the page at `/foo/`
+            if rel_path.name == "index":
+                rel_path = rel_path.parent
+            rel_path = rel_path.as_posix()
+            if rel_path == ".":
+                return "/"
             return f"/{rel_path}/"
+
+    @property
+    def is_what_if(self):
+        """Whether this page lives under /what-if/ (see WHAT-IF.md)."""
+        return Path(self.source_path).as_posix().startswith("what-if/")
+
+    @property
+    def has_social_preview(self):
+        """Blog posts and what-if pages get a generated social card."""
+        return bool(self.title) and (bool(self.pub_date) or self.is_what_if)
 
     @property
     def output_path(self):
@@ -115,6 +151,13 @@ class BlogPost:
 
     def render_content(self):
         """Render content based on file type."""
+        if self.format == "html":
+            # the markup carries its own heading
+            return {
+                "title": self.title,
+                "html_title": Markup(""),
+                "fragment": Markup(self.content),
+            }
         return render_markdown(self.content)
 
     def render_summary(self):
@@ -233,6 +276,7 @@ class Builder:
             format_date=self._format_date,
             get_recent_blog_entries=self._get_recent_posts,
             get_tags=self._get_tags,
+            get_what_if_pages=self._get_what_if_pages,
             today=self._get_today,
         )
         self.jinja_env.filters["dateonlyformat"] = self._date_only_format
@@ -312,6 +356,14 @@ class Builder:
         tags.sort(key=lambda x: x["name"].lower())
         return tags
 
+    def _get_what_if_pages(self):
+        """The what-if pages (not the index), sorted by title."""
+        pages = [
+            p for p in self.pages if p.is_what_if and p.slug != WHAT_IF_INDEX_SLUG
+        ]
+        pages.sort(key=lambda p: (p.title or "").lower())
+        return pages
+
     def _get_today(self):
         """Get today's date."""
         return datetime.now().date()
@@ -390,7 +442,7 @@ class Builder:
 
         # Add social preview image URL if available
         social_image_url = None
-        if post.title and post.pub_date:
+        if post.has_social_preview:
             social_image_url = self.social_gen.get_social_preview_url(post)
 
         context = {
@@ -400,7 +452,8 @@ class Builder:
             "social_image_url": social_image_url,
         }
 
-        html = self.jinja_env.get_template("content_display.html").render(context)
+        template = post.template or "content_display.html"
+        html = self.jinja_env.get_template(template).render(context)
 
         Path(post.output_path).write_text(html, encoding="utf-8")
 
@@ -714,8 +767,8 @@ class Builder:
         generated_count = 0
         skipped_count = 0
 
-        for post in self.posts:
-            if not post.title or not post.pub_date:
+        for post in self.posts + self.pages:
+            if not post.has_social_preview:
                 continue
             generated = self.social_gen.generate_for_post(post)
             if generated:
@@ -736,7 +789,11 @@ class Builder:
         self.scan_content()
 
         content_changed = False
+        what_if_changed = False
+        what_if_index = None
         for post in self.posts + self.pages:
+            if post.slug == WHAT_IF_INDEX_SLUG:
+                what_if_index = post
             output_path = Path(post.output_path)
             source_path = Path(post.source_path)
             if (
@@ -746,6 +803,12 @@ class Builder:
                 self.build_post(post)
                 print(f"Rebuilt {post.source_path}")
                 content_changed = True
+                if post.is_what_if:
+                    what_if_changed = True
+
+        # The what-if index lists the other what-if pages, so it follows them.
+        if what_if_changed and what_if_index is not None:
+            self.build_post(what_if_index)
 
         if content_changed:
             print("Building index pages...")
@@ -763,6 +826,9 @@ class Builder:
         self.copy_static_files()
         self.write_pygments_css()
         self.generate_social_previews()
+
+
+WHAT_IF_INDEX_SLUG = "/what-if/"
 
 
 def pad_date_slug(slug):
