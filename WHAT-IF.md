@@ -192,6 +192,16 @@ class="actors">` of `<li data-a="de">` (the name is added) and a
 `main.js` styles them.  Years in a step that covers several are read off
 how far through the step the reader is.
 
+The sticky panel is kept short: one header line (year, phase over
+title, the tabs), then the table.  On a wide panel the table's last
+column is the timeline: its heading is the row of steps, each actor's row
+draws the picked measure on the same axis with the year being read as a
+line through all of them, and the footer has the years under the axis
+and, to the left, the picked measure's description (as tall as the
+longest description in the tab, so it neither jumps nor cuts off).  On a
+narrow panel there are no small charts and the timeline sits under the
+header line.
+
 The text follows the model through three attributes:
 
 - `<span data-n="de:infl:2031"></span>`: a number from the model (actor,

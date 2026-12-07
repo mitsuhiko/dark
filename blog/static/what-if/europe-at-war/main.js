@@ -270,36 +270,50 @@
   let year = 2026, step = null;
   const dash = {};
 
+  // The panel: one header line (year, phase over title, tabs), then the
+  // table.  On a wide panel the last column of the table is the timeline:
+  // its heading is the row of steps, every row draws the picked measure on
+  // the same axis, the year being read is one line down through all of
+  // them, and the footer carries the years under it and, to the left, what
+  // the picked measure means.  On a narrow panel there are no small charts,
+  // and the timeline sits under the header line.
   function buildDash() {
     const host = $('#dash');
     host.className = 'wi-stick';
-    host.style.cssText = 'position: sticky; z-index: 5; background: var(--background-color); padding: 8px 0 6px; margin: 0 0 10px; border-bottom: 1px solid var(--border-color)';
+    host.style.cssText = 'position: sticky; z-index: 5; background: var(--background-color); padding: 6px 0 4px; margin: 0 0 10px; border-bottom: 1px solid var(--border-color)';
     host.innerHTML = '';
     // fixed columns, so that nothing in the header moves when the year,
-    // the phase or the title change: year | phase over title | timeline
+    // the phase or the title change
     dash.head = C.html('div', { style: 'display: grid; align-items: center; column-gap: 16px; row-gap: 2px' }, host);
     dash.year = C.html('div', { class: 'stat-v', style: 'font-size: 34px; line-height: 40px; white-space: nowrap' }, dash.head, '2026');
     const label = C.html('div', { style: 'min-width: 0; line-height: 18px' }, dash.head);
     const line = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis';
     dash.phase = C.html('div', { class: 'faded', style: `${line}; font-size: 14px` }, label);
     dash.title = C.html('div', { style: `${line}; font-size: 16px` }, label);
-    dash.timeline = C.html('div', { style: 'min-width: 0; height: 30px' }, dash.head);
-    const tabs = C.html('div', { class: 'controls', style: 'margin: 4px 0 2px; text-align: left; font-size: 16px; line-height: 1.6' }, host);
-    tabs.appendChild(choice('show', TAB_LABELS, tab, (v) => { tab = v; renderTable(); }).el);
+    dash.tabs = C.html('div', { class: 'controls', style: 'margin: 0; text-align: right; font-size: 16px; line-height: 1.4; white-space: nowrap' }, dash.head);
+    dash.tabs.appendChild(choice('show', TAB_LABELS, tab, (v) => { tab = v; renderTable(); }).el);
+    dash.timeline = C.html('div', { style: 'min-width: 0' });
+    dash.ticks = C.html('div', { style: 'min-width: 0' });
     dash.table = C.html('div', {}, host);
-    dash.desc = C.html('div', { class: 'faded', style: 'font-size: 14px; line-height: 1.3; height: 2.6em; overflow: hidden; margin-top: 4px' }, host);
     layoutHead();
   }
 
   // the columns depend on the width of the panel only
+  const sparkMode = () => ($('#dash').clientWidth || 780) >= 640;
   function layoutHead() {
     if (!dash.head) return;
-    const wide = ($('#dash').clientWidth || 780) >= 640;
-    dash.head.style.gridTemplateColumns = wide ? '86px 230px minmax(0, 1fr)' : '86px minmax(0, 1fr)';
-    dash.timeline.style.gridColumn = wide ? '' : '1 / -1';
+    const wide = ($('#dash').clientWidth || 780) >= 760;
+    dash.head.style.gridTemplateColumns = wide ? '86px minmax(0, 1fr) auto' : '86px minmax(0, 1fr)';
+    dash.tabs.style.gridColumn = wide ? '' : '1 / -1';
+    dash.tabs.style.textAlign = wide ? 'right' : 'left';
+    dash.tabs.style.whiteSpace = wide ? 'nowrap' : 'normal';
   }
 
   const heatBg = (pctv) => (pctv > 0.5 ? `color-mix(in oklab, var(--c-heat) ${Math.min(60, pctv).toFixed(0)}%, transparent)` : '');
+
+  // the shared x axis of the timeline and the small charts
+  const ROW = 23, PADL = 14;
+  const axis = (W) => (y) => 6 + ((y - 2026) / 24) * (W - 12);
 
   function renderTable() {
     const host = dash.table;
@@ -307,39 +321,47 @@
     const cols = TABS[tab];
     if (!cols.includes(pick[tab])) pick[tab] = cols[0];
     const w = host.clientWidth || 780;
-    const spark = w >= 560;
+    const spark = sparkMode();
+    dash.spark = spark;
     const t = C.html('table', { class: 'data', style: 'border: none; background: none; border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; font-size: 15px' });
     const cg = C.html('colgroup', {}, t);
     C.html('col', { style: `width: ${w < 420 ? 62 : 78}px` }, cg);
-    cols.forEach(() => C.html('col', {}, cg));
-    if (spark) C.html('col', { style: 'width: 132px' }, cg);
+    cols.forEach(() => C.html('col', spark ? { style: `width: ${Math.min(92, Math.floor((w - 78) * 0.55 / cols.length))}px` } : {}, cg));
+    if (spark) C.html('col', {}, cg);
     const hr = C.html('tr', {}, C.html('thead', {}, t));
     C.html('th', { style: 'border: none; padding: 0 4px 2px' }, hr);
     dash.cells = {};
     cols.forEach((m) => {
-      const th = C.html('th', { style: 'border: none; padding: 0 4px 2px; text-align: right; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis', title: MET[m].desc }, hr, spark ? MET[m].label : MET[m].short || MET[m].label);
+      const th = C.html('th', { style: 'border: none; padding: 0 4px 2px; text-align: right; vertical-align: bottom; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis', title: MET[m].desc }, hr, spark || w >= 560 ? MET[m].label : MET[m].short || MET[m].label);
       if (m === pick[tab]) { th.style.color = 'var(--text-color)'; th.style.textDecoration = 'underline'; th.style.textUnderlineOffset = '3px'; }
       th.addEventListener('click', () => { pick[tab] = m; renderTable(); });
     });
-    if (spark) {
-      const th = C.html('th', { style: 'border: none; padding: 0 4px 2px 14px; text-align: left; white-space: nowrap' }, hr, '2026 – 2050');
-      th.title = 'The underlined measure, from 2026 to 2050';
-    }
+    if (spark) C.html('th', { style: `border: none; padding: 0 0 0 ${PADL}px; vertical-align: bottom` }, hr).appendChild(dash.timeline);
     const body = C.html('tbody', {}, t);
     dash.sparks = {};
     IDS.forEach((a) => {
       const tr = C.html('tr', {}, body);
-      C.html('th', { style: `border: none; padding: 1px 4px; font: 400 16px/1.3 'Crimson Text', serif; color: ${ink(a)}; text-align: left; white-space: nowrap` }, tr, w < 420 ? D.meta[a].short : NAME(a));
+      C.html('th', { style: `border: none; padding: 0 4px; font: 400 16px/${ROW}px 'Crimson Text', serif; color: ${ink(a)}; text-align: left; white-space: nowrap` }, tr, w < 420 ? D.meta[a].short : NAME(a));
       dash.cells[a] = {};
       cols.forEach((m) => {
-        const td = C.html('td', { class: 'mono', style: 'border: none; padding: 1px 4px; text-align: right; white-space: nowrap; font-size: 13px; line-height: 21px; border-radius: 2px; font-variant-numeric: tabular-nums' }, tr);
+        const td = C.html('td', { class: 'mono', style: `border: none; padding: 0 4px; text-align: right; white-space: nowrap; font-size: 13px; line-height: ${ROW}px; border-radius: 2px; font-variant-numeric: tabular-nums` }, tr);
         dash.cells[a][m] = td;
       });
-      if (spark) dash.sparks[a] = C.html('td', { style: 'border: none; padding: 0 0 0 14px; vertical-align: middle' }, tr);
+      if (spark) dash.sparks[a] = C.html('td', { style: `border: none; padding: 0 0 0 ${PADL}px; vertical-align: top; height: ${ROW}px` }, tr);
     });
+    const fr = C.html('tr', {}, C.html('tfoot', {}, t));
+    dash.desc = C.html('td', { colspan: 1 + cols.length, class: 'faded', style: 'border: none; padding: 3px 4px 0; font-size: 14px; line-height: 17px; vertical-align: top' }, fr);
+    // every description of the tab in one grid cell, only the picked one
+    // visible: the footer is as tall as the longest of them, so it does not
+    // jump when another column is picked, and none is cut off
+    const stack = C.html('div', { style: 'display: grid' }, dash.desc);
+    cols.forEach((m) => C.html('div', { style: `grid-area: 1 / 1; visibility: ${m === pick[tab] ? 'visible' : 'hidden'}` }, stack, MET[m].desc));
+    if (spark) C.html('td', { style: `border: none; padding: 0 0 0 ${PADL}px; vertical-align: top` }, fr).appendChild(dash.ticks);
+    else dash.head.appendChild(dash.timeline);
+    dash.timeline.style.gridColumn = spark ? '' : '1 / -1';
+    dash.timeline.style.marginBottom = spark ? '' : '4px';
     host.innerHTML = '';
     host.appendChild(t);
-    dash.desc.textContent = MET[pick[tab]].desc;
     updateDash(true);
   }
 
@@ -357,7 +379,8 @@
     el._raf = requestAnimationFrame(tick);
   }
 
-  // one small chart per row: the picked measure, solid up to the year being read
+  // one small chart per row: the picked measure, solid up to the year being
+  // read, on the axis of the timeline above it
   function drawSparks() {
     const m = pick[tab], f = MET[m];
     if (!dash.sparks || !Object.keys(dash.sparks).length) return;
@@ -369,18 +392,19 @@
       const vals = IDS.flatMap((a) => all[a].map((p) => p[1])).filter(Number.isFinite);
       shared = [f.lo ?? Math.min(...vals), f.hi ?? Math.max(...vals)];
     }
-    const W = 118, H = 21;
+    const W = Math.max(100, dash.sparks[IDS[0]].clientWidth - PADL), H = ROW;
+    const x = axis(W);
     IDS.forEach((a) => {
       const host = dash.sparks[a];
       host.innerHTML = '';
       const pts = all[a];
+      const svg = C.svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, style: 'display: block; overflow: visible' }, host);
+      eras().forEach((e) => C.svg('rect', { x: x(e.from), y: 0, width: x(e.to) - x(e.from), height: H, style: `fill: color-mix(in oklab, var(--c-${e.ink || 'heat'}) 9%, transparent)` }, svg));
+      C.svg('line', { x1: x(year), x2: x(year), y1: 0, y2: H, style: 'stroke: var(--primary-color); stroke-width: 1; opacity: 0.45' }, svg);
       if (!finite(pts)) return;
       let [lo, hi] = shared || range(pts);
       if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-      const x = (y) => 2 + ((y - 2026) / 24) * (W - 6);
-      const y = (v) => H - 3 - ((v - lo) / (hi - lo)) * (H - 6);
-      const svg = C.svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, style: 'display: block; overflow: visible' }, host);
-      eras().forEach((e) => C.svg('rect', { x: x(e.from), y: 0, width: x(e.to) - x(e.from), height: H, style: 'fill: var(--code-background-color)' }, svg));
+      const y = (v) => H - 4 - ((v - lo) / (hi - lo)) * (H - 8);
       if (lo < 0 && hi > 0) C.svg('line', { x1: x(2026), x2: x(2050), y1: y(0), y2: y(0), style: 'stroke: var(--border-color); stroke-dasharray: 2 2' }, svg);
       const path = (ps) => ps.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('');
       C.svg('path', { d: path(pts.filter((p) => p[0] >= year)), style: `fill: none; stroke: ${ink(a)}; stroke-width: 1.4; opacity: 0.3` }, svg);
@@ -389,37 +413,42 @@
       C.svg('circle', { cx: x(cur[0]), cy: y(cur[1]), r: 3, style: `fill: ${ink(a)}; stroke: var(--background-color); stroke-width: 1.5` }, svg);
       svg.addEventListener('mousemove', (ev) => {
         const r = svg.getBoundingClientRect();
-        const yy = Math.max(2026, Math.min(2050, Math.round(2026 + ((ev.clientX - r.left) / r.width) * 24)));
+        const yy = Math.max(2026, Math.min(2050, Math.round(2026 + ((ev.clientX - r.left - 6) / (r.width - 12)) * 24)));
         C.tip(`<b style="color: ${ink(a)}">${NAME(a)}</b> · ${f.label}<br><span class="mono">${yy}: ${f.fmt(pts[yy - 2026][1])}</span>`, ev);
       });
       svg.addEventListener('mouseleave', () => C.tip(null));
     });
   }
 
+  // the steps on the axis; on a wide panel the years go under the table
   function drawTimeline() {
     const host = dash.timeline;
     if (!host) return;
     host.innerHTML = '';
-    const W = Math.max(200, host.clientWidth || 300), H = 30;
-    const x = (y) => 8 + ((y - 2026) / 24) * (W - 16);
+    dash.ticks.innerHTML = '';
+    const inTable = dash.spark;
+    const W = Math.max(200, (inTable ? host.parentNode.clientWidth - PADL : host.clientWidth) || 300);
+    const H = inTable ? 20 : 30, cy = inTable ? 10 : 11;
+    const x = axis(W);
     const svg = C.svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, style: 'display: block; overflow: visible; font: 11px var(--mono)' }, host);
-    eras().forEach((e) => C.svg('rect', { x: x(e.from), y: 6, width: Math.max(4, x(e.to) - x(e.from)), height: 10, rx: 2, style: `fill: color-mix(in oklab, var(--c-${e.ink || 'heat'}) 22%, transparent)` }, svg));
-    C.svg('line', { x1: x(2026), x2: x(2050), y1: 11, y2: 11, style: 'stroke: var(--border-color); stroke-width: 1.5' }, svg);
+    eras().forEach((e) => C.svg('rect', { x: x(e.from), y: cy - 5, width: Math.max(4, x(e.to) - x(e.from)), height: 10, rx: 2, style: `fill: color-mix(in oklab, var(--c-${e.ink || 'heat'}) 22%, transparent)` }, svg));
+    C.svg('line', { x1: x(2026), x2: x(2050), y1: cy, y2: cy, style: 'stroke: var(--border-color); stroke-width: 1.5' }, svg);
+    const tickSvg = inTable ? C.svg('svg', { viewBox: `0 0 ${W} 14`, width: W, height: 14, style: 'display: block; overflow: visible; font: 11px var(--mono)' }, dash.ticks) : svg;
     [2026, 2030, 2034, 2040, 2050].forEach((y) => {
-      const t = C.svg('text', { x: x(y), y: H - 1, 'text-anchor': y === 2026 ? 'start' : y === 2050 ? 'end' : 'middle', style: 'fill: var(--faded-color)' }, svg);
+      const t = C.svg('text', { x: x(y), y: inTable ? 12 : H - 1, 'text-anchor': y === 2026 ? 'start' : y === 2050 ? 'end' : 'middle', style: `fill: var(--faded-color)${y === 2026 ? '; transform: translateX(-6px)' : y === 2050 ? '; transform: translateX(6px)' : ''}` }, tickSvg);
       t.textContent = y;
     });
     steps.forEach((st) => {
       const on = step === st;
       const g = C.svg('g', { style: 'cursor: pointer' }, svg);
-      if (st.to > st.from) C.svg('line', { x1: x(st.from), x2: x(st.to), y1: 11, y2: 11, style: `stroke: ${on ? 'var(--text-color)' : 'var(--faded-color)'}; stroke-width: 3; stroke-linecap: round; opacity: ${on ? 1 : 0.45}` }, g);
-      C.svg('circle', { cx: x(st.from), cy: 11, r: on ? 4.5 : 3.2, style: `fill: ${on ? 'var(--text-color)' : 'var(--background-color)'}; stroke: var(--faded-color); stroke-width: 1.3` }, g);
-      C.svg('rect', { x: x(st.from) - 7, y: 0, width: Math.max(14, x(st.to) - x(st.from) + 14), height: 22, style: 'fill: transparent' }, g);
+      if (st.to > st.from) C.svg('line', { x1: x(st.from), x2: x(st.to), y1: cy, y2: cy, style: `stroke: ${on ? 'var(--text-color)' : 'var(--faded-color)'}; stroke-width: 3; stroke-linecap: round; opacity: ${on ? 1 : 0.45}` }, g);
+      C.svg('circle', { cx: x(st.from), cy, r: on ? 4.5 : 3.2, style: `fill: ${on ? 'var(--text-color)' : 'var(--background-color)'}; stroke: var(--faded-color); stroke-width: 1.3` }, g);
+      C.svg('rect', { x: x(st.from) - 7, y: 0, width: Math.max(14, x(st.to) - x(st.from) + 14), height: H, style: 'fill: transparent' }, g);
       g.addEventListener('click', () => goTo(st));
       g.addEventListener('mousemove', (ev) => C.tip(`<span class="mono">${st.from}${st.to > st.from ? '–' + st.to : ''}</span> ${st.title}`, ev));
       g.addEventListener('mouseleave', () => C.tip(null));
     });
-    C.svg('line', { x1: x(year), x2: x(year), y1: 3, y2: 19, style: 'stroke: var(--primary-color); stroke-width: 2' }, svg);
+    C.svg('line', { x1: x(year), x2: x(year), y1: inTable ? cy - 8 : 3, y2: inTable ? H : 19, style: 'stroke: var(--primary-color); stroke-width: 2' }, svg);
   }
 
   function updateDash(instant) {
